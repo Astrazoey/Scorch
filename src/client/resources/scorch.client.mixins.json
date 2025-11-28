@@ -2,12 +2,14 @@
   "required": true,
   "package": "astrazoey.scorch.mixin.client",
   "compatibilityLevel": "JAVA_21",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
   "client": [
     "CurseFogMixin",
     "CustomHeartMixin",
     "NetherFogMixin",
-    "StriderEntityRendererMixin",
-    "StriderEntityRenderStateMixin"
+    "StriderEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
