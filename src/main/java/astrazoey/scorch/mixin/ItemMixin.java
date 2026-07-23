@@ -1,12 +1,12 @@
 package astrazoey.scorch.mixin;
 
 import astrazoey.scorch.events.FinishUsingCallback;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Item.class)
 public class ItemMixin {
 
-    @Inject(method = "finishUsing", at = @At(value="HEAD"))
-    public void finishUsingEvent(ItemStack stack, World world, LivingEntity user, CallbackInfoReturnable<ItemStack> cir) {
+    @Inject(method = "finishUsingItem", at = @At(value="HEAD"))
+    public void finishUsingEvent(ItemStack stack, Level world, LivingEntity user, CallbackInfoReturnable<ItemStack> cir) {
 
-        if(!(user instanceof PlayerEntity)) {
+        if(!(user instanceof Player)) {
             return;
         }
 
-        ActionResult result = FinishUsingCallback.EVENT.invoker().finishUsing((PlayerEntity) user, stack);
+        InteractionResult result = FinishUsingCallback.EVENT.invoker().finishUsing((Player) user, stack);
 
     }
 

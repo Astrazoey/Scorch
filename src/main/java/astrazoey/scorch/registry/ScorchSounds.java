@@ -1,10 +1,10 @@
 package astrazoey.scorch.registry;
 
 import astrazoey.scorch.Scorch;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 
 public class ScorchSounds {
 
@@ -18,8 +18,8 @@ public class ScorchSounds {
     public static final SoundEvent RETURN = registerSound("return");
 
     private static SoundEvent registerSound(String id) {
-        Identifier identifier = Identifier.of(Scorch.MOD_ID, id);
-        return Registry.register(Registries.SOUND_EVENT, identifier, SoundEvent.of(identifier));
+        Identifier identifier = Identifier.fromNamespaceAndPath(Scorch.MOD_ID, id);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, identifier, SoundEvent.createVariableRangeEvent(identifier));
     }
 
     public static void initialize() {

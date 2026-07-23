@@ -1,58 +1,58 @@
 package astrazoey.scorch.block;
 
 import astrazoey.scorch.registry.ScorchSounds;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraft.world.explosion.Explosion;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 
 public class IgnistoneBlock extends Block {
-    public IgnistoneBlock(Settings settings) {
+    public IgnistoneBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        if (!world.isClient()) {
-            ItemStack stack = player.getMainHandStack();
+    public BlockState playerWillDestroy(Level world, BlockPos pos, BlockState state, Player player) {
+        if (!world.isClientSide()) {
+            ItemStack stack = player.getMainHandItem();
 
-            RegistryEntry<Enchantment> enchantment = player.getRegistryManager().getOptional(RegistryKeys.ENCHANTMENT).get().getOrThrow(Enchantments.SILK_TOUCH);
-            boolean hasSilkTouch = EnchantmentHelper.getLevel(enchantment, stack) > 0;
+            Holder<Enchantment> enchantment = player.registryAccess().lookup(Registries.ENCHANTMENT).get().getOrThrow(Enchantments.SILK_TOUCH);
+            boolean hasSilkTouch = EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack) > 0;
 
             if (!hasSilkTouch && !player.isCreative()) {
                 placeLava(world, pos);
             }
         }
 
-        super.onBreak(world, pos, state, player);
+        super.playerWillDestroy(world, pos, state, player);
         return state;
     }
 
     @Override
-    public void onDestroyedByExplosion(ServerWorld world, BlockPos blockPos, Explosion explosion) {
+    public void wasExploded(ServerLevel world, BlockPos blockPos, Explosion explosion) {
         placeLava(world, blockPos);
 
     }
 
-    public void placeLava(World world, BlockPos pos) {
-        world.setBlockState(pos, Blocks.LAVA.getDefaultState());
-        world.playSound(null, pos, ScorchSounds.IGNISTONE_DROPS_LAVA, SoundCategory.BLOCKS, 1.0F, 0.75F);
-        if (world instanceof ServerWorld serverWorld) {
-            serverWorld.spawnParticles(ParticleTypes.LAVA, pos.getX(), pos.getY(), pos.getZ(), 5,  0.1d, 0.1d, 0.1d, 0.2d);
-            serverWorld.spawnParticles(ParticleTypes.SMOKE, pos.getX(), pos.getY(), pos.getZ(), 5,  0.1d, 0.1d, 0.1d, 0.2d);
+    public void placeLava(Level world, BlockPos pos) {
+        world.setBlockAndUpdate(pos, Blocks.LAVA.defaultBlockState());
+        world.playSound(null, pos, ScorchSounds.IGNISTONE_DROPS_LAVA, SoundSource.BLOCKS, 1.0F, 0.75F);
+        if (world instanceof ServerLevel serverWorld) {
+            serverWorld.sendParticles(ParticleTypes.LAVA, pos.getX(), pos.getY(), pos.getZ(), 5,  0.1d, 0.1d, 0.1d, 0.2d);
+            serverWorld.sendParticles(ParticleTypes.SMOKE, pos.getX(), pos.getY(), pos.getZ(), 5,  0.1d, 0.1d, 0.1d, 0.2d);
         }
     }
 

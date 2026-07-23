@@ -2,22 +2,23 @@ package astrazoey.scorch.block;
 
 import astrazoey.scorch.Scorch;
 import astrazoey.scorch.registry.ScorchSounds;
-import net.minecraft.block.*;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.intprovider.UniformIntProvider;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.World;
-import net.minecraft.world.explosion.Explosion;
-
+import net.minecraft.world.level.block.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 
@@ -25,12 +26,12 @@ public class PossessedChiseledIronstoneBlock extends Block {
 
 
 
-    public PossessedChiseledIronstoneBlock(Settings settings) {
+    public PossessedChiseledIronstoneBlock(Properties settings) {
         super(settings);
-        setDefaultState(getDefaultState().with(ACTIVATED, false));
+        registerDefaultState(defaultBlockState().setValue(ACTIVATED, false));
     }
 
-    public static final BooleanProperty ACTIVATED = BooleanProperty.of("activated");
+    public static final BooleanProperty ACTIVATED = BooleanProperty.create("activated");
     final int curseCheckTime = 20;
     final int curseCheckRadius = 7;
     final int wakeCurseAmount = 5;
@@ -38,129 +39,129 @@ public class PossessedChiseledIronstoneBlock extends Block {
     final int curseExposureBreakAmount = 12;
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(ACTIVATED);
     }
 
     @Override
-    public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
-        if (state.get(ACTIVATED)) {
+    public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource random) {
+        if (state.getValue(ACTIVATED)) {
             for (int i = 0; i < 3; i++) {
                 double x = pos.getX() + 3 + (random.nextDouble() - 3);
                 double y = pos.getY() + 0.5 + random.nextDouble() * 2;
                 double z = pos.getZ() + 3 + (random.nextDouble() - 3);
-                world.addParticleClient(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0.0, 0.01, 0.0);
+                world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0.0, 0.01, 0.0);
             }
         }
     }
 
-    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
-        if (!world.isClient()) {
-            world.scheduleBlockTick(pos, this, curseCheckTime);
+    public void onPlace(BlockState state, Level world, BlockPos pos, BlockState oldState, boolean notify) {
+        if (!world.isClientSide()) {
+            world.scheduleTick(pos, this, curseCheckTime);
         }
     }
 
     // Add curse to nearby players when broken
     @Override
-    public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        BlockState result = super.onBreak(world, pos, state, player);
+    public BlockState playerWillDestroy(Level world, BlockPos pos, BlockState state, Player player) {
+        BlockState result = super.playerWillDestroy(world, pos, state, player);
         playDestroyEffects(world, pos);
         return result;
     }
 
     @Override
-    public void onDestroyedByExplosion(ServerWorld world, BlockPos pos, Explosion explosion) {
+    public void wasExploded(ServerLevel world, BlockPos pos, Explosion explosion) {
         playDestroyEffects(world, pos);
     }
 
-    public void playDestroyEffects(World world, BlockPos pos) {
-        if (!world.isClient()) {
-            List<PlayerEntity> nearbyPlayers = world.getEntitiesByClass(
-                    PlayerEntity.class,
-                    new Box(pos).expand(curseCheckRadius),
+    public void playDestroyEffects(Level world, BlockPos pos) {
+        if (!world.isClientSide()) {
+            List<Player> nearbyPlayers = world.getEntitiesOfClass(
+                    Player.class,
+                    new AABB(pos).inflate(curseCheckRadius),
                     p -> true
             );
 
-            for (PlayerEntity nearbyPlayer : nearbyPlayers) {
+            for (Player nearbyPlayer : nearbyPlayers) {
                 if(!nearbyPlayer.isCreative()) {
-                    nearbyPlayer.increaseStat(Scorch.CURSE_EXPOSURE_STAT, curseExposureBreakAmount);
+                    nearbyPlayer.awardStat(Scorch.CURSE_EXPOSURE_STAT, curseExposureBreakAmount);
                 }
             }
         }
 
-        Random random = world.getRandom();
+        RandomSource random = world.getRandom();
         for (int i = 0; i < 16; i++) {
             double x = pos.getX() + 0.6 + (random.nextDouble() - 0.6);
             double y = pos.getY() + 0.6 + (random.nextDouble() - 0.6);
             double z = pos.getZ() + 0.6 + (random.nextDouble() - 0.6);
-            world.addParticleClient(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0.0, 0.01, 0.0);
+            world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0.0, 0.01, 0.0);
         }
 
-        world.playSound(null, pos, ScorchSounds.CURSE_ON_BREAK, SoundCategory.BLOCKS, 1.0F, 0.8F + world.random.nextFloat() * 0.4F);
+        world.playSound(null, pos, ScorchSounds.CURSE_ON_BREAK, SoundSource.BLOCKS, 1.0F, 0.8F + world.getRandom().nextFloat() * 0.4F);
     }
 
-    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel world, BlockPos pos, boolean moved) {
         tryCursePlayer(state, world, pos);
     }
 
     @Override
-    public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+    public void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
         tryCursePlayer(state, world, pos);
     }
 
-    public void tryCursePlayer(BlockState state, ServerWorld world, BlockPos pos) {
-        if(state.get(ACTIVATED)) {
+    public void tryCursePlayer(BlockState state, ServerLevel world, BlockPos pos) {
+        if(state.getValue(ACTIVATED)) {
             checkForCursedPlayers(world, pos, true);
-            world.scheduleBlockTick(pos, this, curseCheckTime);
+            world.scheduleTick(pos, this, curseCheckTime);
         }
     }
 
     @Override
-    protected boolean hasRandomTicks(BlockState state) {
+    protected boolean isRandomlyTicking(BlockState state) {
         return true;
     }
 
     @Override
-    protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+    protected void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
         if(!checkForCursedPlayers(world, pos, false)) {
-            world.setBlockState(pos, state.with(ACTIVATED, false), 3);
+            world.setBlock(pos, state.setValue(ACTIVATED, false), 3);
         } else {
-            if(!state.get(ACTIVATED)) {
+            if(!state.getValue(ACTIVATED)) {
                 wakeUp(world, pos, state);
             }
         }
     }
 
-    private boolean checkForCursedPlayers(ServerWorld world, BlockPos pos, boolean addCurseToPlayer) {
+    private boolean checkForCursedPlayers(ServerLevel world, BlockPos pos, boolean addCurseToPlayer) {
 
         boolean foundCursedPlayer = false;
 
-        List<PlayerEntity> players = world.getEntitiesByClass(
-                PlayerEntity.class,
-                new Box(pos).expand(curseCheckRadius),
+        List<Player> players = world.getEntitiesOfClass(
+                Player.class,
+                new AABB(pos).inflate(curseCheckRadius),
                 player -> true
         );
 
         if (!players.isEmpty()) {
-            for (PlayerEntity player : players) {
-                ServerPlayerEntity serverPlayer = (ServerPlayerEntity) player;
+            for (Player player : players) {
+                ServerPlayer serverPlayer = (ServerPlayer) player;
 
-                if(addCurseToPlayer && serverPlayer.getStatHandler().getStat(Scorch.CURSE_EXPOSURE_STAT) == 0) {
-                    serverPlayer.increaseStat(Scorch.CURSE_EXPOSURE_STAT, 1);
-                    if(serverPlayer.getStatHandler().getStat(Scorch.CURSE_ACTIVE_STAT) < 2) {
-                        serverPlayer.increaseStat(Scorch.CURSE_ACTIVE_STAT, 2);
+                if(addCurseToPlayer && serverPlayer.getStats().getValue(Scorch.CURSE_EXPOSURE_STAT) <= 0) {
+                    serverPlayer.awardStat(Scorch.CURSE_EXPOSURE_STAT, 1);
+                    if(serverPlayer.getStats().getValue(Scorch.CURSE_ACTIVE_STAT) < 2) {
+                        serverPlayer.awardStat(Scorch.CURSE_ACTIVE_STAT, 2);
                     }
                 }
 
-                if (serverPlayer.getStatHandler().getStat(Scorch.CURSE_EXPOSURE_STAT) > 0) {
-                    serverPlayer.increaseStat(Scorch.CURSE_EXPOSURE_STAT, 1);
-                    world.playSound(null, pos, ScorchSounds.CURSE, SoundCategory.BLOCKS, 1.0F, 0.9F + world.random.nextFloat() * 0.2F);
-                    if(serverPlayer.getStatHandler().getStat(Scorch.CURSE_ACTIVE_STAT) < 2) {
-                        serverPlayer.increaseStat(Scorch.CURSE_ACTIVE_STAT, 2);
+                if (serverPlayer.getStats().getValue(Scorch.CURSE_EXPOSURE_STAT) > 0) {
+                    serverPlayer.awardStat(Scorch.CURSE_EXPOSURE_STAT, 1);
+                    world.playSound(null, pos, ScorchSounds.CURSE, SoundSource.BLOCKS, 1.0F, 0.9F + world.getRandom().nextFloat() * 0.2F);
+                    if(serverPlayer.getStats().getValue(Scorch.CURSE_ACTIVE_STAT) < 2) {
+                        serverPlayer.awardStat(Scorch.CURSE_ACTIVE_STAT, 2);
                     }
                 }
 
-                if(serverPlayer.getStatHandler().getStat(Scorch.CURSE_EXPOSURE_STAT) >= wakeCurseAmount) {
+                if(serverPlayer.getStats().getValue(Scorch.CURSE_EXPOSURE_STAT) >= wakeCurseAmount) {
                     foundCursedPlayer = true;
                 }
             }
@@ -169,15 +170,15 @@ public class PossessedChiseledIronstoneBlock extends Block {
     }
 
 
-    public static void wakeUp(ServerWorld world, BlockPos pos, BlockState state) {
-        world.playSound(null, pos, ScorchSounds.CURSE_FIRST_TIME, SoundCategory.BLOCKS, 1.0F, 0.8F + world.random.nextFloat() * 0.4F);
-        world.setBlockState(pos, state.with(ACTIVATED, true), 3);
+    public static void wakeUp(ServerLevel world, BlockPos pos, BlockState state) {
+        world.playSound(null, pos, ScorchSounds.CURSE_FIRST_TIME, SoundSource.BLOCKS, 1.0F, 0.8F + world.getRandom().nextFloat() * 0.4F);
+        world.setBlock(pos, state.setValue(ACTIVATED, true), 3);
     }
 
-    protected void onStacksDropped(BlockState state, ServerWorld world, BlockPos pos, ItemStack tool, boolean dropExperience) {
-        super.onStacksDropped(state, world, pos, tool, dropExperience);
+    protected void spawnAfterBreak(BlockState state, ServerLevel world, BlockPos pos, ItemStack tool, boolean dropExperience) {
+        super.spawnAfterBreak(state, world, pos, tool, dropExperience);
         if (dropExperience) {
-            this.dropExperienceWhenMined(world, pos, tool, UniformIntProvider.create(10, 18));
+            this.tryDropExperience(world, pos, tool, UniformInt.of(10, 18));
         }
 
     }

@@ -1,22 +1,25 @@
 package astrazoey.scorch;
 
-import net.minecraft.block.enums.CameraSubmersionType;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.fog.FogData;
-import net.minecraft.client.render.fog.FogModifier;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.level.material.FogType;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.environment.FogEnvironment;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
-public class CurseFogModifier extends FogModifier {
+public class CurseFogModifier extends FogEnvironment {
 
-    public int getFogColor(ClientWorld world, Camera camera, int viewDistance, float skyDarkness) {
+    @Override
+    public int getBaseColor(ClientLevel world, Camera camera, int viewDistance, float skyDarkness) {
         return 0x95fdfb;
     }
 
-    public void applyStartEndModifier(FogData data, Entity cameraEntity, BlockPos cameraPos, ClientWorld world, float viewDistance, RenderTickCounter tickCounter) {
+    @Override
+    public void setupFog(FogData data, Camera camera, ClientLevel world, float viewDistance, DeltaTracker tickCounter) {
+        Entity cameraEntity = camera.entity();
         if (cameraEntity.isSpectator()) {
             data.environmentalStart = -8.0F;
             data.environmentalEnd = viewDistance * 0.5F;
@@ -30,7 +33,8 @@ public class CurseFogModifier extends FogModifier {
 
     }
 
-    public boolean shouldApply(@Nullable CameraSubmersionType submersionType, Entity cameraEntity) {
+    @Override
+    public boolean isApplicable(@Nullable FogType submersionType, Entity cameraEntity) {
         return ClientCache.getCurseActive() > 0;
     }
 }

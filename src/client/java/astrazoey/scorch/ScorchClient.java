@@ -5,11 +5,11 @@ import astrazoey.scorch.network.CurseExposureS2CPayload;
 import astrazoey.scorch.network.ReturningTotemS2CPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.particle.ParticleTypes;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.particles.ParticleTypes;
 
 
 public class ScorchClient implements ClientModInitializer {
@@ -17,7 +17,7 @@ public class ScorchClient implements ClientModInitializer {
 	public void onInitializeClient() {
 
         ClientPlayNetworking.registerGlobalReceiver(CurseExposureS2CPayload.ID, (payload, context) -> {
-            ClientWorld world = context.client().world;
+            ClientLevel world = context.client().level;
 
             if (world == null) {
                 return;
@@ -27,7 +27,7 @@ public class ScorchClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(CurseActiveS2CPayload.ID, (payload, context) -> {
-            ClientWorld world = context.client().world;
+            ClientLevel world = context.client().level;
 
             if (world == null) {
                 return;
@@ -38,20 +38,18 @@ public class ScorchClient implements ClientModInitializer {
 
 
         ClientPlayNetworking.registerGlobalReceiver(ReturningTotemS2CPayload.ID, (payload, context) -> {
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
 
             ItemStack totemStack = payload.stack();
-            PlayerEntity user = client.player;
+            Player user = client.player;
 
-            client.gameRenderer.showFloatingItem(totemStack);
-
-            if (client.world != null) {
+            if (client.level != null) {
                 for (int i = 0; i < 64; i++) {
                     assert user != null;
-                    double dx = user.getX() + (client.world.random.nextDouble() - 0.5) * 2.0;
-                    double dy = user.getBodyY(0.5);
-                    double dz = user.getZ() + (client.world.random.nextDouble() - 0.5) * 2.0;
-                    client.world.addParticleClient(ParticleTypes.SOUL_FIRE_FLAME, dx, dy, dz, 0.0, 0.0, 0.0);
+                    double dx = user.getX() + (client.level.getRandom().nextDouble() - 0.5) * 2.0;
+                    double dy = user.getY() + user.getBbHeight() * 0.5;
+                    double dz = user.getZ() + (client.level.getRandom().nextDouble() - 0.5) * 2.0;
+                    client.level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, dx, dy, dz, 0.0, 0.0, 0.0);
                 }
             }
         });

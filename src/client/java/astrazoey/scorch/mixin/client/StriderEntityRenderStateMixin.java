@@ -2,11 +2,11 @@ package astrazoey.scorch.mixin.client;
 
 import astrazoey.scorch.StriderRenderStateAccess;
 import astrazoey.scorch.strider.StriderHairInterface;
-import net.minecraft.client.render.entity.state.StriderEntityRenderState;
+import net.minecraft.client.renderer.entity.state.StriderRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(StriderEntityRenderState.class)
+@Mixin(StriderRenderState.class)
 public class StriderEntityRenderStateMixin implements StriderRenderStateAccess {
     @Unique
     public boolean sc$hasHair;

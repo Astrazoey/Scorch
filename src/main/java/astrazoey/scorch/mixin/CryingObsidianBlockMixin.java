@@ -1,9 +1,13 @@
 package astrazoey.scorch.mixin;
 
 import astrazoey.scorch.registry.ScorchBlocks;
-import net.minecraft.block.*;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.level.block.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CryingObsidianBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 
 import java.util.Random;
@@ -11,23 +15,23 @@ import java.util.Random;
 @Mixin(CryingObsidianBlock.class)
 public class CryingObsidianBlockMixin extends Block {
 
-    public CryingObsidianBlockMixin(Settings settings) {
+    public CryingObsidianBlockMixin(Properties settings) {
         super(settings);
     }
 
 
     @Override
-    public boolean hasRandomTicks(BlockState state) {
+    public boolean isRandomlyTicking(BlockState state) {
         return true;
     }
 
     @Override
-    protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, net.minecraft.util.math.random.Random random) {
+    protected void randomTick(BlockState state, ServerLevel world, BlockPos pos, net.minecraft.util.RandomSource random) {
         Random r = new Random();
         int result = r.nextInt(100-1);
 
         if(result < 10) {
-            BlockPos.Mutable checkedPos = pos.mutableCopy();
+            BlockPos.MutableBlockPos checkedPos = pos.mutable();
 
             checkedPos = checkedPos.move(0,-1,0);
 
@@ -36,11 +40,11 @@ public class CryingObsidianBlockMixin extends Block {
                 if (checkedBlock.isAir()) {
                     checkedPos = checkedPos.move(0,-1,0);
                 } else {
-                    if(checkedBlock.isOf(Blocks.LAVA)) {
-                        if (checkedBlock.getFluidState().isStill()) {
-                            world.setBlockState(checkedPos, ScorchBlocks.IGNISTONE.getDefaultState());
+                    if(checkedBlock.is(Blocks.LAVA)) {
+                        if (checkedBlock.getFluidState().isSource()) {
+                            world.setBlockAndUpdate(checkedPos, ScorchBlocks.IGNISTONE.defaultBlockState());
                         } else {
-                            world.setBlockState(checkedPos, Blocks.NETHERRACK.getDefaultState());
+                            world.setBlockAndUpdate(checkedPos, Blocks.NETHERRACK.defaultBlockState());
                         }
                     }
                     break;

@@ -1,20 +1,20 @@
 package astrazoey.scorch.network;
 
 import astrazoey.scorch.Scorch;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public record CurseActiveS2CPayload(int curseActive) implements CustomPayload {
+public record CurseActiveS2CPayload(int curseActive) implements CustomPacketPayload {
 
-    public static final Identifier CURSE_ACTIVE_PAYLOAD_ID = Identifier.of(Scorch.MOD_ID, "curse_active");
-    public static final Id<CurseActiveS2CPayload> ID = new Id<>(CURSE_ACTIVE_PAYLOAD_ID);
-    public static final PacketCodec<RegistryByteBuf, CurseActiveS2CPayload> CODEC = PacketCodec.tuple(PacketCodecs.INTEGER, CurseActiveS2CPayload::curseActive, CurseActiveS2CPayload::new);
+    public static final Identifier CURSE_ACTIVE_PAYLOAD_ID = Identifier.fromNamespaceAndPath(Scorch.MOD_ID, "curse_active");
+    public static final Type<CurseActiveS2CPayload> ID = new Type<>(CURSE_ACTIVE_PAYLOAD_ID);
+    public static final StreamCodec<RegistryFriendlyByteBuf, CurseActiveS2CPayload> CODEC = StreamCodec.composite(ByteBufCodecs.INT, CurseActiveS2CPayload::curseActive, CurseActiveS2CPayload::new);
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return ID;
     }
 }

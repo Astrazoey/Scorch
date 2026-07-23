@@ -1,24 +1,23 @@
 package astrazoey.scorch.criterion;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.advancement.criterion.AbstractCriterion;
-import net.minecraft.predicate.entity.LootContextPredicate;
-import net.minecraft.server.network.ServerPlayerEntity;
-
 import java.util.Optional;
+import net.minecraft.advancements.predicates.ContextAwarePredicate;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
+import net.minecraft.server.level.ServerPlayer;
 
-public class ShootBlockCriterion extends AbstractCriterion<ShootBlockCriterion.Conditions> {
+public class ShootBlockCriterion extends SimpleCriterionTrigger<ShootBlockCriterion.Conditions> {
     @Override
-    public Codec<Conditions> getConditionsCodec() {
+    public Codec<Conditions> codec() {
         return Conditions.CODEC;
     }
 
-    public record Conditions(Optional<LootContextPredicate> playerPredicate) implements AbstractCriterion.Conditions {
-        public static Codec<ShootBlockCriterion.Conditions> CODEC = LootContextPredicate.CODEC.optionalFieldOf("player")
+    public record Conditions(Optional<ContextAwarePredicate> playerPredicate) implements SimpleCriterionTrigger.SimpleInstance {
+        public static Codec<ShootBlockCriterion.Conditions> CODEC = ContextAwarePredicate.CODEC.optionalFieldOf("player")
                 .xmap(Conditions::new, Conditions::player).codec();
 
         @Override
-        public Optional<LootContextPredicate> player() {
+        public Optional<ContextAwarePredicate> player() {
             return playerPredicate;
         }
 
@@ -30,7 +29,7 @@ public class ShootBlockCriterion extends AbstractCriterion<ShootBlockCriterion.C
 
 
 
-    public void trigger(ServerPlayerEntity player) {
+    public void trigger(ServerPlayer player) {
         trigger(player, Conditions::requirementsMet);
     }
 

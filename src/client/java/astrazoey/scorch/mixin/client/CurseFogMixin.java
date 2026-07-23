@@ -1,8 +1,8 @@
 package astrazoey.scorch.mixin.client;
 
 import astrazoey.scorch.CurseFogModifier;
-import net.minecraft.client.render.fog.FogModifier;
-import net.minecraft.client.render.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.environment.FogEnvironment;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,12 +16,12 @@ import java.util.List;
 public class CurseFogMixin {
     @Shadow
     @Final
-    private static List<FogModifier> FOG_MODIFIERS;
+    private static List<FogEnvironment> FOG_ENVIRONMENTS;
 
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void onClassInit(CallbackInfo ci) {
         // add the modifier after vanilla ones are created
-        FOG_MODIFIERS.add(3, new CurseFogModifier());
+        FOG_ENVIRONMENTS.add(3, new CurseFogModifier());
     }
 
 }

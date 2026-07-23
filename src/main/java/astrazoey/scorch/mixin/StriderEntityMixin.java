@@ -4,24 +4,28 @@ import astrazoey.scorch.registry.ScorchCriteria;
 import astrazoey.scorch.registry.ScorchSounds;
 import astrazoey.scorch.strider.StriderHairInterface;
 import astrazoey.scorch.strider.StriderInteractInterface;
-import net.minecraft.entity.*;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.StriderEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.*;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ItemBasedSteering;
+import net.minecraft.world.entity.Shearable;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Strider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -30,148 +34,148 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(StriderEntity.class)
-public abstract class StriderEntityMixin extends AnimalEntity implements Shearable, StriderHairInterface, StriderInteractInterface {
+@Mixin(Strider.class)
+public abstract class StriderEntityMixin extends Animal implements Shearable, StriderHairInterface, StriderInteractInterface {
 
     @Shadow
-    public abstract boolean isCold();
+    public abstract boolean isSuffocating();
 
     @Unique
-    private static TrackedData<Boolean> HAIR_STATE;
+    private static EntityDataAccessor<Boolean> HAIR_STATE;
 
     @Unique
-    private static TrackedData<Integer> HAIR_STYLE;
+    private static EntityDataAccessor<Integer> HAIR_STYLE;
 
     @Unique
-    private static TrackedData<Integer> HAIR_GROWTH;
+    private static EntityDataAccessor<Integer> HAIR_GROWTH;
 
 
 
-    public StriderEntityMixin(EntityType<? extends AnimalEntity> entityType, World world, SaddledComponent saddledComponent) {
+    public StriderEntityMixin(EntityType<? extends Animal> entityType, Level world, ItemBasedSteering saddledComponent) {
         super(entityType, world);
 
 
     }
 
-    @Inject(method = "initDataTracker", at = @At(value="TAIL"))
-    public void initDataTracker(DataTracker.Builder builder, CallbackInfo ci) {
-        builder.add(HAIR_STATE, true);
-        builder.add(HAIR_STYLE, 0);
-        builder.add(HAIR_GROWTH, 0);
+    @Inject(method = "defineSynchedData", at = @At(value="TAIL"))
+    public void initDataTracker(SynchedEntityData.Builder builder, CallbackInfo ci) {
+        builder.define(HAIR_STATE, true);
+        builder.define(HAIR_STYLE, 0);
+        builder.define(HAIR_GROWTH, 0);
     }
 
-    public void writeData(WriteView view) {
+    public void saveWithoutId(ValueOutput view) {
         view.putBoolean("hasHair", scorch$hasHair());
         view.putInt("hairStyle", scorch$getHairStyle());
         view.putInt("hairGrowth", scorch$getHairGrowth());
-        super.writeData(view);
+        super.saveWithoutId(view);
     }
 
-    public void readData(ReadView view) {
-        super.readData(view);
-        setHasHair(view.getBoolean("hasHair", true));
-        setHairStyle(view.getInt("hairStyle", 0));
-        setHairGrowth(view.getInt("hairGrowth", 0));
+    public void load(ValueInput view) {
+        super.load(view);
+        setHasHair(view.getBooleanOr("hasHair", true));
+        setHairStyle(view.getIntOr("hairStyle", 0));
+        setHairGrowth(view.getIntOr("hairGrowth", 0));
     }
 
 
 
-    @Inject(method = "interactMob", at = @At(value="HEAD"), cancellable = true)
-    public void shearStrider(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
-        if(dataTracker.get(HAIR_STATE) && player.getStackInHand(hand).getItem() == Items.SHEARS) {
-            World world = player.getEntityWorld();
+    @Inject(method = "mobInteract", at = @At(value="HEAD"), cancellable = true)
+    public void shearStrider(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if(entityData.get(HAIR_STATE) && player.getItemInHand(hand).getItem() == Items.SHEARS) {
+            Level world = player.level();
 
-            if(world instanceof ServerWorld) {
+            if(world instanceof ServerLevel) {
                 ItemEntity stringDrop = new ItemEntity(world, this.getX(), this.getY(), this.getZ(), new ItemStack(Items.STRING));
-                world.spawnEntity(stringDrop);
+                world.addFreshEntity(stringDrop);
 
                 setHasHair(false);
 
-                player.getStackInHand(hand).damage(1, player, hand);
+                player.getItemInHand(hand).hurtAndBreak(1, player, hand);
 
-                world.playSound(null, this.getBlockPos(), ScorchSounds.SHEAR_STRIDER, SoundCategory.PLAYERS, 1.0F, 1.0F);
+                world.playSound(null, this.blockPosition(), ScorchSounds.SHEAR_STRIDER, SoundSource.PLAYERS, 1.0F, 1.0F);
 
-                ScorchCriteria.SHEAR_STRIDER.trigger((ServerPlayerEntity) player);
+                ScorchCriteria.SHEAR_STRIDER.trigger((ServerPlayer) player);
             }
-            cir.setReturnValue(ActionResult.SUCCESS);
+            cir.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 
-    @Inject(method = "interactMob", at = @At(value="HEAD"), cancellable = true)
-    public void creamStrider(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
-        if(dataTracker.get(HAIR_STATE) && player.getStackInHand(hand).getItem() == Items.MAGMA_CREAM) {
-            World world = player.getEntityWorld();
+    @Inject(method = "mobInteract", at = @At(value="HEAD"), cancellable = true)
+    public void creamStrider(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if(entityData.get(HAIR_STATE) && player.getItemInHand(hand).getItem() == Items.MAGMA_CREAM) {
+            Level world = player.level();
 
-            if(world instanceof ServerWorld) {
-                setHairStyle((dataTracker.get(HAIR_STYLE)) +1);
-                if(dataTracker.get(HAIR_STYLE) > 4) {
+            if(world instanceof ServerLevel) {
+                setHairStyle((entityData.get(HAIR_STYLE)) +1);
+                if(entityData.get(HAIR_STYLE) > 4) {
                     setHairStyle(0);
                 }
 
-                player.getStackInHand(hand).decrement(1);
+                player.getItemInHand(hand).shrink(1);
 
-                world.playSound(null, this.getBlockPos(), ScorchSounds.APPLY_MAGMA, SoundCategory.PLAYERS, 1.0F, 1.0F);
+                world.playSound(null, this.blockPosition(), ScorchSounds.APPLY_MAGMA, SoundSource.PLAYERS, 1.0F, 1.0F);
 
-                ScorchCriteria.STYLE_STRIDER.trigger((ServerPlayerEntity) player);
+                ScorchCriteria.STYLE_STRIDER.trigger((ServerPlayer) player);
             }
-            cir.setReturnValue(ActionResult.SUCCESS);
+            cir.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 
-    @Inject(method = "interactMob", at = @At(value="HEAD"), cancellable = true)
-    public void feedStrider(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
-        if(!dataTracker.get(HAIR_STATE) && player.getStackInHand(hand).getItem() == Items.WARPED_ROOTS) {
-            World world = player.getEntityWorld();
+    @Inject(method = "mobInteract", at = @At(value="HEAD"), cancellable = true)
+    public void feedStrider(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if(!entityData.get(HAIR_STATE) && player.getItemInHand(hand).getItem() == Items.WARPED_ROOTS) {
+            Level world = player.level();
 
-            if(world instanceof ServerWorld) {
-                dataTracker.set(HAIR_GROWTH, dataTracker.get(HAIR_GROWTH)+1200);
+            if(world instanceof ServerLevel) {
+                entityData.set(HAIR_GROWTH, entityData.get(HAIR_GROWTH)+1200);
 
-                player.getStackInHand(hand).decrement(1);
+                player.getItemInHand(hand).shrink(1);
 
-                world.playSound(null, this.getBlockPos(), SoundEvents.ENTITY_STRIDER_EAT, SoundCategory.NEUTRAL, 1.0F, 1.0F);
+                world.playSound(null, this.blockPosition(), SoundEvents.STRIDER_EAT, SoundSource.NEUTRAL, 1.0F, 1.0F);
             }
-            cir.setReturnValue(ActionResult.SUCCESS);
+            cir.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 
     @Inject(method = "tick", at = @At(value="TAIL"))
     public void growHair(CallbackInfo ci) {
-        if(!dataTracker.get(HAIR_STATE) && !this.isCold()) {
-            dataTracker.set(HAIR_GROWTH, dataTracker.get(HAIR_GROWTH)+1);
-            if(dataTracker.get(HAIR_GROWTH) >= 6000) {
-                dataTracker.set(HAIR_GROWTH, 0);
-                dataTracker.set(HAIR_STATE, true);
+        if(!entityData.get(HAIR_STATE) && !this.isSuffocating()) {
+            entityData.set(HAIR_GROWTH, entityData.get(HAIR_GROWTH)+1);
+            if(entityData.get(HAIR_GROWTH) >= 6000) {
+                entityData.set(HAIR_GROWTH, 0);
+                entityData.set(HAIR_STATE, true);
             }
         }
     }
 
     @Unique
     public void setHasHair(boolean hasHair) {
-        this.dataTracker.set(HAIR_STATE, hasHair);
+        this.entityData.set(HAIR_STATE, hasHair);
     }
 
     public boolean scorch$hasHair() {
 
-        return this.dataTracker.get(HAIR_STATE);
+        return this.entityData.get(HAIR_STATE);
     }
 
     @Unique
-    public void setHairStyle(int hairStyle) {this.dataTracker.set(HAIR_STYLE, hairStyle);}
+    public void setHairStyle(int hairStyle) {this.entityData.set(HAIR_STYLE, hairStyle);}
 
     @Unique
-    public int scorch$getHairStyle() {return this.dataTracker.get(HAIR_STYLE);}
+    public int scorch$getHairStyle() {return this.entityData.get(HAIR_STYLE);}
 
     @Unique
-    public void setHairGrowth(int hairGrowth) {this.dataTracker.set(HAIR_GROWTH, hairGrowth);}
+    public void setHairGrowth(int hairGrowth) {this.entityData.set(HAIR_GROWTH, hairGrowth);}
 
     @Unique
-    public int scorch$getHairGrowth() {return this.dataTracker.get(HAIR_GROWTH);}
+    public int scorch$getHairGrowth() {return this.entityData.get(HAIR_GROWTH);}
 
 
     static {
-        HAIR_STATE = DataTracker.registerData(StriderEntityMixin.class, TrackedDataHandlerRegistry.BOOLEAN);
-        HAIR_GROWTH = DataTracker.registerData(StriderEntityMixin.class, TrackedDataHandlerRegistry.INTEGER);
-        HAIR_STYLE = DataTracker.registerData(StriderEntityMixin.class, TrackedDataHandlerRegistry.INTEGER);
+        HAIR_STATE = SynchedEntityData.defineId(StriderEntityMixin.class, EntityDataSerializers.BOOLEAN);
+        HAIR_GROWTH = SynchedEntityData.defineId(StriderEntityMixin.class, EntityDataSerializers.INT);
+        HAIR_STYLE = SynchedEntityData.defineId(StriderEntityMixin.class, EntityDataSerializers.INT);
     }
 
 }

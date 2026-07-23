@@ -4,68 +4,66 @@ import astrazoey.scorch.network.ReturningTotemS2CPayload;
 import astrazoey.scorch.registry.ScorchCriteria;
 import astrazoey.scorch.registry.ScorchSounds;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.registry.RegistryKey;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.level.Level;
 import java.util.Set;
 
 public class ReturningTotem extends Item {
     private static final int USE_DURATION = 60;
 
-    public ReturningTotem(Settings settings) {
+    public ReturningTotem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
         return USE_DURATION;
     }
 
     @Override
-    public UseAction getUseAction(ItemStack stack) {
-        return UseAction.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.BOW;
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity player, Hand hand) {
-        player.setCurrentHand(hand);
-        return ActionResult.CONSUME;
+    public InteractionResult use(Level world, Player player, InteractionHand hand) {
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
     }
 
     @Override
-    public boolean onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
+    public boolean releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
 
-        if(!(user instanceof ServerPlayerEntity serverPlayer) || world.isClient()) return false;
+        if(!(user instanceof ServerPlayer serverPlayer) || world.isClientSide()) return false;
 
-        int useTime = this.getMaxUseTime(stack, user) - remainingUseTicks;
+        int useTime = this.getUseDuration(stack, user) - remainingUseTicks;
 
         if(useTime < 20) return false;
 
         // Get respawn info
-        var respawnData = serverPlayer.getRespawn() != null ? serverPlayer.getRespawn().respawnData() : null;
-        RegistryKey<World> dimensionKey = respawnData != null ? respawnData.getDimension() : World.OVERWORLD;
+        var respawnData = serverPlayer.getRespawnConfig() != null ? serverPlayer.getRespawnConfig().respawnData() : null;
+        ResourceKey<Level> dimensionKey = respawnData != null ? respawnData.dimension() : Level.OVERWORLD;
 
-        MinecraftServer server = serverPlayer.getEntityWorld().getServer();
+        MinecraftServer server = serverPlayer.level().getServer();
 
-        ServerWorld targetWorld = server.getWorld(dimensionKey);
+        ServerLevel targetWorld = server.getLevel(dimensionKey);
         if (targetWorld == null) return false;
 
-        BlockPos spawnPos = respawnData != null && respawnData.getPos() != null
-                ? respawnData.getPos()
-                : targetWorld.getSpawnPoint().getPos();
+        BlockPos spawnPos = respawnData != null && respawnData.pos() != null
+                ? respawnData.pos()
+                : targetWorld.getRespawnData().pos();
 
         // Send a packet first to prevent bugs with mid-teleportation
         ReturningTotemS2CPayload returningPayload = new ReturningTotemS2CPayload(stack);
@@ -75,14 +73,14 @@ public class ReturningTotem extends Item {
         ScorchCriteria.USE_RETURNING_TOTEM.trigger(serverPlayer);
 
         // Teleport
-        serverPlayer.teleport(
+        serverPlayer.teleportTo(
                 targetWorld,
                 spawnPos.getX() + 0.5,
                 spawnPos.getY() + 0.1,
                 spawnPos.getZ() + 0.5,
                 Set.of(),
-                user.getYaw(),
-                user.getPitch(),
+                user.getYRot(),
+                user.getXRot(),
                 false
         );
 
@@ -90,12 +88,12 @@ public class ReturningTotem extends Item {
                 null,
                 spawnPos,
                 ScorchSounds.RETURN,
-                SoundCategory.PLAYERS,
+                SoundSource.PLAYERS,
                 1.0F,
                 1.0F
         );
 
-        if (!serverPlayer.isCreative()) stack.decrement(1);
+        if (!serverPlayer.isCreative()) stack.shrink(1);
         return true;
     }
 
