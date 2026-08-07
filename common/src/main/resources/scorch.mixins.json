@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "astrazoey.scorch.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "CryingObsidianBlockMixin",
+    "FireImmunityMixin",
+    "ItemMixin",
+    "LivingEntityMixin",
+    "PlayerCurseMixin",
+    "StriderEntityMixin",
+    "StriderTemptRangeMixin",
+    "WitherSkeletonEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

@@ -1,0 +1,42 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom'
+}
+
+configurations {
+    commonClientJava { canBeResolved = true }
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${minecraft_version}")
+    implementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
+
+    commonClientJava(project(path: ':common', configuration: 'commonClientJava'))
+}
+
+afterEvaluate {
+    tasks.named('compileClientJava', JavaCompile) {
+        dependsOn(configurations.commonClientJava)
+        source(configurations.commonClientJava)
+    }
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    runs {
+        client {
+            client()
+            setConfigName('Fabric Client')
+            ideConfigGenerated(true)
+            runDir('runs/client')
+        }
+        server {
+            server()
+            setConfigName('Fabric Server')
+            ideConfigGenerated(true)
+            runDir('runs/server')
+        }
+    }
+}
